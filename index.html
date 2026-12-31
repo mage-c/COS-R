@@ -2612,7 +2612,15 @@ function writeSheet(ss, name, headers, rows) {
     // 14. Bootstrapping
     // =========================================================================
     document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-    window.onload = function () { initStarfield(); loadState(); updateNavCounts(); renderSessionsView(); };
+    window.onload = function () { initStarfield(); loadState(); updateNavCounts(); renderSessionsView(); // 網頁開啟時自動拉取最新資料
+    if (typeof syncConfig !== 'undefined' && syncConfig && syncConfig.url) {
+        setTimeout(() => {
+            if (typeof pullFromCloud === 'function') {
+                pullFromCloud(true);
+            }
+        }, 800);
+    }
+};
 (function () {
   const STORAGE_KEY = 'campaign_session_timeline_v1';
   const track = document.getElementById('timeline-track');
