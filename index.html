@@ -239,7 +239,7 @@
       box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.4);
       transform: translateY(-1px);
     }
-    .wiki-link[data-cat="NPC"] { border-color: rgba(96, 165, 250, 0.55); background: rgba(96, 165, 250, 0.14); color: #bfdbfe; }
+    .wiki-link[data-cat="角色"] { border-color: rgba(96, 165, 250, 0.55); background: rgba(96, 165, 250, 0.14); color: #bfdbfe; }
     .wiki-link[data-cat="地點"] { border-color: rgba(94, 234, 212, 0.55); background: rgba(94, 234, 212, 0.14); color: #99f6e4; }
     .wiki-link[data-cat="敵人"] { border-color: rgba(248, 113, 113, 0.55); background: rgba(248, 113, 113, 0.14); color: #fecaca; }
     .wiki-link[data-cat="任務"] { border-color: rgba(251, 191, 36, 0.6); background: rgba(251, 191, 36, 0.14); color: #fde68a; }
@@ -674,7 +674,7 @@
       <p class="text-xs text-slate-300 mb-3">詞條：<span id="picker-term-label" class="font-bold text-white bg-gilded/20 px-2 py-0.5 rounded"></span></p>
       <p class="text-xs text-slate-400 mb-2">請選擇此詞條的分類：</p>
       <div class="grid grid-cols-3 gap-2 mb-4">
-        <button data-cat="NPC" class="cat-pick-btn py-2 rounded-lg text-xs font-medium border border-blue-400/50 bg-blue-500/15 text-blue-200 hover:bg-blue-500/30">NPC</button>
+        <button data-cat="角色" class="cat-pick-btn py-2 rounded-lg text-xs font-medium border border-blue-400/50 bg-blue-500/15 text-blue-200 hover:bg-blue-500/30">角色</button>
         <button data-cat="地點" class="cat-pick-btn py-2 rounded-lg text-xs font-medium border border-teal-400/50 bg-teal-500/15 text-teal-200 hover:bg-teal-500/30">地點</button>
         <button data-cat="敵人" class="cat-pick-btn py-2 rounded-lg text-xs font-medium border border-red-400/50 bg-red-500/15 text-red-200 hover:bg-red-500/30">敵人</button>
         <button data-cat="任務" class="cat-pick-btn py-2 rounded-lg text-xs font-medium border border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/30">任務</button>
@@ -760,7 +760,7 @@
       <div>
         <label class="block text-xs text-slate-400 mb-1">分類</label>
         <select id="drawer-term-cat-select" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-gildedlight">
-          <option value="NPC">NPC</option>
+          <option value="角色">角色</option>
           <option value="地點">地點</option>
           <option value="敵人">敵人</option>
           <option value="任務">任務</option>
@@ -1398,7 +1398,7 @@ function writeSheet(ss, name, headers, rows) {
 
     function getCatBadgeStyle(cat) {
       const map = {
-        'NPC': 'border-blue-400/50 bg-blue-500/15 text-blue-200',
+        '角色': 'border-blue-400/50 bg-blue-500/15 text-blue-200',
         '地點': 'border-teal-400/50 bg-teal-500/15 text-teal-200',
         '敵人': 'border-red-400/50 bg-red-500/15 text-red-200',
         '任務': 'border-amber-400/50 bg-amber-500/15 text-amber-200',
@@ -1761,7 +1761,7 @@ function writeSheet(ss, name, headers, rows) {
 
     function renderCodexView() {
       const container = document.getElementById('view-codex');
-      const cats = ['全部', 'NPC', '地點', '敵人', '任務', '謎團', '物品', '法術'];
+      const cats = ['全部', '角色', '地點', '敵人', '任務', '謎團', '物品', '法術'];
       const q = state.searchCodex.trim().toLowerCase();
       const filtered = state.glossary
         .filter(g => state.filterCodexCat === '全部' || g.cat === state.filterCodexCat)
@@ -1774,7 +1774,7 @@ function writeSheet(ss, name, headers, rows) {
           <div>
             <p class="text-xs text-hydro tracking-widest uppercase mb-1">Campaign Codex</p>
             <h2 class="font-serif font-bold text-2xl sm:text-3xl text-gildedlight">索引圖鑑</h2>
-            <p class="text-xs text-slate-400 mt-1">集中檢視與編輯所有 NPC、地點、敵人、謎團與出場紀錄。</p>
+            <p class="text-xs text-slate-400 mt-1">集中檢視與編輯所有 角色、地點、敵人、謎團與出場紀錄。</p>
           </div>
           <button onclick="openCodexDrawer('新詞條')" class="genshin-btn px-4 py-2.5 rounded-xl text-sm shrink-0">＋ 新增詞條</button>
         </div>
@@ -2273,7 +2273,7 @@ function writeSheet(ss, name, headers, rows) {
 
     function getNodeTypeMeta(type) {
       const map = {
-        npc: { label: 'NPC', icon: '👤', cls: 'type-npc' },
+        npc: { label: '角色', icon: '👤', cls: 'type-npc' },
         pc: { label: '玩家角色', icon: '🛡️', cls: 'type-pc' },
         place: { label: '地點', icon: '🏛️', cls: 'type-place' },
         item: { label: '物品', icon: '💎', cls: 'type-item' },
@@ -2320,7 +2320,7 @@ function writeSheet(ss, name, headers, rows) {
               <div class="text-xs font-bold text-gildedlight">編輯節點</div>
               <input type="text" id="mm-edit-label" value="${escapeHTML(selectedNode.label)}" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-2.5 py-1.5 text-xs text-white" placeholder="名稱" />
               <select id="mm-edit-type" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-2 py-1.5 text-xs text-white">
-                <option value="npc" ${selectedNode.type==='npc'?'selected':''}>👤 NPC</option>
+                <option value="npc" ${selectedNode.type==='npc'?'selected':''}>👤 角色</option>
                 <option value="pc" ${selectedNode.type==='pc'?'selected':''}>🛡️ 玩家角色</option>
                 <option value="place" ${selectedNode.type==='place'?'selected':''}>🏛️ 地點</option>
                 <option value="item" ${selectedNode.type==='item'?'selected':''}>💎 物品</option>
@@ -2565,7 +2565,7 @@ function writeSheet(ss, name, headers, rows) {
     function addMindmapNode(defaultType = 'npc') {
       const mm = getActiveMindmap();
       const prompts = {
-        npc: ['輸入節點名稱（如 NPC、地點）：', '新節點'],
+        npc: ['輸入節點名稱（如 角色、地點）：', '新節點'],
         item: ['輸入物品名稱：', '新物品'],
         link: ['輸入雙關詞 / 線索 / 勢力名稱：', '新雙關詞']
       };
