@@ -2261,8 +2261,8 @@ function writeSheet(ss, name, headers, rows) {
     }
 
 
-    // =========================================================================
-    // 13b. NPC Mind Map (Interactive Canvas, Drag, Connect, Multi-page)
+// =========================================================================
+    // 13b. NPC Mind Map (支援一鍵匯入所有索引圖鑑資料)
     // =========================================================================
     function getActiveMindmap() {
       if (!Array.isArray(state.mindmaps) || !state.mindmaps.length) {
@@ -2278,323 +2278,100 @@ function writeSheet(ss, name, headers, rows) {
         place: { label: '地點', icon: '🏛️', cls: 'type-place' },
         item: { label: '物品', icon: '💎', cls: 'type-item' },
         enemy: { label: '敵人', icon: '⚔️', cls: 'type-enemy' },
-        link: { label: '線索/勢力', icon: '✦', cls: 'type-link' }
+        link: { label: '線索/任務/謎團', icon: '✦', cls: 'type-link' }
       };
       return map[type] || map.npc;
     }
 
-    function renderMindmapView() {
-      const container = document.getElementById('view-mindmap');
-      const mm = getActiveMindmap();
-      const selectedNode = (mm.nodes || []).find(n => n.id === state.mmSelectedNodeId);
-
-      container.innerHTML = `
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
-          <div>
-            <p class="text-xs text-anemo tracking-widest uppercase mb-1">NPC & Faction Relationship Graph</p>
-            <h2 class="font-serif font-bold text-2xl sm:text-3xl text-gildedlight">NPC Mind Map 關係圖</h2>
-            <p class="text-xs text-slate-400 mt-1">拖曳節點調整位置；點選「開始連線」後再點另一個節點，即可建立關係線。</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="addMindmapPage()" class="genshin-btn-ghost px-3.5 py-2 rounded-xl text-xs">＋ 新增圖頁</button>
-            <button onclick="addMindmapNode('npc')" class="genshin-btn px-3.5 py-2 rounded-xl text-xs">✦ 新增節點</button>
-            <button onclick="addMindmapNode('item')" class="genshin-btn-ghost px-3.5 py-2 rounded-xl text-xs border-amber-400/50 text-amber-200">💎 新增物品</button>
-            <button onclick="addMindmapNode('link')" class="genshin-btn-ghost px-3.5 py-2 rounded-xl text-xs border-teal-400/50 text-teal-200">🔑 新增雙關詞</button>
-          </div>
-        </div>
-
-        <div class="mm-layout">
-          <div class="genshin-panel rounded-2xl p-3 flex flex-col gap-2">
-            <div class="text-xs font-bold text-gildedlight px-1 mb-1">關係圖分頁 (${state.mindmaps.length})</div>
-            <div class="space-y-1.5">
-              ${state.mindmaps.map(m => `
-                <div class="flex items-center gap-1">
-                  <button onclick="state.activeMindmapId='${escapeHTML(m.id)}'; state.mmSelectedNodeId=null; state.mmConnectFromId=null; renderMindmapView();" class="flex-1 text-left px-3 py-2 rounded-lg text-xs border transition truncate ${m.id === mm.id ? 'bg-gilded/20 border-gildedlight text-gildedlight font-bold' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'}">${escapeHTML(m.name)}</button>
-                  ${state.mindmaps.length > 1 ? `<button onclick="deleteMindmapPage('${escapeHTML(m.id)}')" class="p-1.5 text-slate-400 hover:text-red-400 text-xs" title="刪除分頁">✕</button>` : ''}
-                </div>
-              `).join('')}
-            </div>
-
-            ${selectedNode ? `
-            <div class="mt-3 pt-3 border-t border-gilded/20 space-y-2">
-              <div class="text-xs font-bold text-gildedlight">編輯節點</div>
-              <input type="text" id="mm-edit-label" value="${escapeHTML(selectedNode.label)}" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-2.5 py-1.5 text-xs text-white" placeholder="名稱" />
-              <select id="mm-edit-type" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-2 py-1.5 text-xs text-white">
-                <option value="npc" ${selectedNode.type==='npc'?'selected':''}>👤 角色</option>
-                <option value="pc" ${selectedNode.type==='pc'?'selected':''}>🛡️ 玩家角色</option>
-                <option value="place" ${selectedNode.type==='place'?'selected':''}>🏛️ 地點</option>
-                <option value="item" ${selectedNode.type==='item'?'selected':''}>💎 物品</option>
-                <option value="enemy" ${selectedNode.type==='enemy'?'selected':''}>⚔️ 敵人</option>
-                <option value="link" ${selectedNode.type==='link'?'selected':''}>🔑 雙關詞/線索/勢力</option>
-              </select>
-              <textarea id="mm-edit-note" rows="3" class="w-full bg-obsidian/90 border border-gilded/35 rounded-lg px-2.5 py-1.5 text-xs text-white" placeholder="關係備註...">${escapeHTML(selectedNode.note || '')}</textarea>
-              <div class="flex gap-1.5">
-                <button onclick="saveSelectedMindmapNode()" class="flex-1 genshin-btn py-1.5 rounded-lg text-[11px]">儲存</button>
-                <button onclick="startMindmapConnect('${escapeHTML(selectedNode.id)}')" class="flex-1 genshin-btn-ghost py-1.5 rounded-lg text-[11px] ${state.mmConnectFromId===selectedNode.id?'border-teal-300 text-teal-200':''}">${state.mmConnectFromId===selectedNode.id?'連線中...':'🔗 連線'}</button>
-              </div>
-              <button onclick="openCodexDrawer('${escapeHTML(selectedNode.label).replace(/'/g, "\'")}')" class="w-full genshin-btn-ghost py-1.5 rounded-lg text-[11px]">↗ 開啟索引詞條</button>
-            </div>` : `
-            <div class="mt-3 pt-3 border-t border-gilded/20 text-[11px] text-slate-400 leading-relaxed">
-              點擊畫布上的節點即可編輯名稱、類型、備註，或建立與其他節點的關係連線。
-            </div>`}
-          </div>
-
-          <div class="mm-canvas-wrap" id="mm-canvas">
-            <div class="mm-grid-dots"></div>
-            <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-              <span class="px-3 py-1 rounded-full text-[11px] bg-black/50 border border-gilded/30 text-gildedlight backdrop-blur-md pointer-events-auto">${escapeHTML(mm.name)} • ${(mm.nodes||[]).length} 節點 / ${(mm.edges||[]).length} 連線</span>
-              <div class="flex items-center gap-1.5 pointer-events-auto">
-                ${state.mmConnectFromId ? `<button onclick="state.mmConnectFromId=null; renderMindmapView();" class="px-3 py-1 rounded-full text-[11px] bg-teal-500/30 border border-teal-300 text-teal-100">點選目標節點建立連線（取消）</button>` : ''}
-                <div class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 border border-gilded/30 backdrop-blur-md text-[11px] text-gildedlight">
-                  <button onclick="zoomMindmapBy(-0.15)" class="px-1.5 hover:text-white" title="縮小">－</button>
-                  <span id="mm-zoom-label" class="min-w-[38px] text-center font-mono">${Math.round((state.mmZoom || 1) * 100)}%</span>
-                  <button onclick="zoomMindmapBy(0.15)" class="px-1.5 hover:text-white" title="放大">＋</button>
-                  <button onclick="resetMindmapZoom()" class="px-1.5 text-slate-300 hover:text-white border-l border-white/15 ml-0.5 pl-1.5" title="重設縮放">重設</button>
-                </div>
-              </div>
-            </div>
-            <div class="mm-viewport" id="mm-viewport">
-              <svg class="mm-svg" id="mm-svg"></svg>
-              <div class="mm-nodes" id="mm-nodes"></div>
-            </div>
-          </div>
-        </div>
-      `;
-      drawMindmapElements();
-      applyMindmapTransform();
-      bindMindmapZoomEvents();
-    }
-
-    function applyMindmapTransform() {
-      const vp = document.getElementById('mm-viewport');
-      const lbl = document.getElementById('mm-zoom-label');
-      const zoom = state.mmZoom || 1;
-      const panX = state.mmPanX || 0;
-      const panY = state.mmPanY || 0;
-      if (vp) vp.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-      if (lbl) lbl.textContent = `${Math.round(zoom * 100)}%`;
-    }
-
-    function zoomMindmapBy(delta, centerX, centerY) {
-      const oldZoom = state.mmZoom || 1;
-      const newZoom = Math.max(0.3, Math.min(2.5, Number((oldZoom + delta).toFixed(2))));
-      if (newZoom === oldZoom) return;
-      const canvas = document.getElementById('mm-canvas');
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect();
-        const cx = (centerX !== undefined) ? centerX : rect.width / 2;
-        const cy = (centerY !== undefined) ? centerY : rect.height / 2;
-        const panX = state.mmPanX || 0;
-        const panY = state.mmPanY || 0;
-        const ratio = newZoom / oldZoom;
-        state.mmPanX = cx - (cx - panX) * ratio;
-        state.mmPanY = cy - (cy - panY) * ratio;
-      }
-      state.mmZoom = newZoom;
-      applyMindmapTransform();
-    }
-
-    function resetMindmapZoom() {
-      state.mmZoom = 1;
-      state.mmPanX = 0;
-      state.mmPanY = 0;
-      applyMindmapTransform();
-    }
-
-    function bindMindmapZoomEvents() {
-      const canvas = document.getElementById('mm-canvas');
-      if (!canvas || canvas.dataset.zoomBound === '1') return;
-      canvas.dataset.zoomBound = '1';
-
-      // Mouse wheel zoom
-      canvas.addEventListener('wheel', (e) => {
-        e.preventDefault();
-        const rect = canvas.getBoundingClientRect();
-        const cx = e.clientX - rect.left;
-        const cy = e.clientY - rect.top;
-        const delta = e.deltaY < 0 ? 0.12 : -0.12;
-        zoomMindmapBy(delta, cx, cy);
-      }, { passive: false });
-
-      // Two-finger pinch zoom on mobile
-      let initialPinchDist = null;
-      let initialZoom = 1;
-      let pinchMidX = 0, pinchMidY = 0;
-
-      const getTouchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-
-      canvas.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 2) {
-          initialPinchDist = getTouchDist(e.touches[0], e.touches[1]);
-          initialZoom = state.mmZoom || 1;
-          const rect = canvas.getBoundingClientRect();
-          pinchMidX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
-          pinchMidY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
-        }
-      }, { passive: true });
-
-      canvas.addEventListener('touchmove', (e) => {
-        if (e.touches.length === 2 && initialPinchDist) {
-          e.preventDefault();
-          const dist = getTouchDist(e.touches[0], e.touches[1]);
-          const oldZoom = state.mmZoom || 1;
-          const targetZoom = Math.max(0.3, Math.min(2.5, initialZoom * (dist / initialPinchDist)));
-          const ratio = targetZoom / oldZoom;
-          state.mmPanX = pinchMidX - (pinchMidX - (state.mmPanX || 0)) * ratio;
-          state.mmPanY = pinchMidY - (pinchMidY - (state.mmPanY || 0)) * ratio;
-          state.mmZoom = targetZoom;
-          applyMindmapTransform();
-        }
-      }, { passive: false });
-
-      canvas.addEventListener('touchend', (e) => {
-        if (e.touches.length < 2) initialPinchDist = null;
-      }, { passive: true });
-    }
-
-    function drawMindmapElements() {
-      const mm = getActiveMindmap();
-      const svg = document.getElementById('mm-svg');
-      const nodesWrap = document.getElementById('mm-nodes');
-      if (!svg || !nodesWrap) return;
-
-      const nodeMap = {};
-      (mm.nodes || []).forEach(n => { nodeMap[n.id] = n; });
-
-      svg.innerHTML = (mm.edges || []).map(e => {
-        const a = nodeMap[e.from], b = nodeMap[e.to];
-        if (!a || !b) return '';
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        return `
-          <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(224,179,76,0.55)" stroke-width="2" />
-          ${e.label ? `<text x="${mx}" y="${my - 6}" text-anchor="middle" class="mm-edge-label">${escapeHTML(e.label)}</text>` : ''}
-        `;
-      }).join('');
-
-      nodesWrap.innerHTML = '';
-      (mm.nodes || []).forEach(n => {
-        const meta = getNodeTypeMeta(n.type);
-        const el = document.createElement('div');
-        el.className = `mm-node ${meta.cls} ${state.mmSelectedNodeId===n.id?'selected':''} ${state.mmConnectFromId===n.id?'connecting-src':''}`;
-        el.style.left = `${n.x}px`;
-        el.style.top = `${n.y}px`;
-        el.innerHTML = `
-          <button class="mm-node-del" title="刪除節點" onclick="event.stopPropagation(); deleteMindmapNode('${escapeHTML(n.id)}')">×</button>
-          <div class="font-bold flex items-center gap-1.5"><span>${meta.icon}</span><span class="truncate">${escapeHTML(n.label)}</span></div>
-          ${n.note ? `<div class="text-[11px] text-slate-300/80 mt-0.5 line-clamp-1">${escapeHTML(n.note)}</div>` : ''}
-        `;
-
-        let dragging = false, moved = false, startX = 0, startY = 0, origX = 0, origY = 0;
-        el.addEventListener('pointerdown', (ev) => {
-          if (ev.target.classList.contains('mm-node-del')) return;
-          dragging = true; moved = false;
-          startX = ev.clientX; startY = ev.clientY;
-          origX = n.x; origY = n.y;
-          el.setPointerCapture(ev.pointerId);
-        });
-        el.addEventListener('pointermove', (ev) => {
-          if (!dragging) return;
-          const zoom = state.mmZoom || 1;
-          const dx = (ev.clientX - startX) / zoom, dy = (ev.clientY - startY) / zoom;
-          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
-          n.x = origX + dx;
-          n.y = origY + dy;
-          el.style.left = `${n.x}px`; el.style.top = `${n.y}px`;
-          drawMindmapEdgesOnly();
-        });
-        el.addEventListener('pointerup', () => {
-          if (!dragging) return;
-          dragging = false;
-          if (moved) {
-            saveState();
-          } else {
-            if (state.mmConnectFromId && state.mmConnectFromId !== n.id) {
-              const label = prompt('輸入這條關係線的說明（例如：委託、敵對、同源）：', '關聯');
-              if (label !== null) {
-                mm.edges = mm.edges || [];
-                mm.edges.push({ id: 'e-' + Date.now(), from: state.mmConnectFromId, to: n.id, label: label.trim() });
-                saveState();
-                showToast('已建立關係連線', 'success');
-              }
-              state.mmConnectFromId = null;
-              state.mmSelectedNodeId = n.id;
-              renderMindmapView();
-            } else {
-              state.mmSelectedNodeId = n.id;
-              renderMindmapView();
-            }
-          }
-        });
-        nodesWrap.appendChild(el);
-      });
-    }
-
-    function drawMindmapEdgesOnly() {
-      const mm = getActiveMindmap();
-      const svg = document.getElementById('mm-svg');
-      if (!svg) return;
-      const nodeMap = {};
-      (mm.nodes || []).forEach(n => { nodeMap[n.id] = n; });
-      svg.innerHTML = (mm.edges || []).map(e => {
-        const a = nodeMap[e.from], b = nodeMap[e.to];
-        if (!a || !b) return '';
-        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-        return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(224,179,76,0.55)" stroke-width="2" />${e.label ? `<text x="${mx}" y="${my - 6}" text-anchor="middle" class="mm-edge-label">${escapeHTML(e.label)}</text>` : ''}`;
-      }).join('');
-    }
-
-    function addMindmapPage() {
-      const name = prompt('新關係圖分頁名稱：', `關係圖 #${state.mindmaps.length + 1}`);
-      if (!name || !name.trim()) return;
-      const id = 'mm-' + Date.now();
-      state.mindmaps.push({ id, name: name.trim(), nodes: [], edges: [] });
-      state.activeMindmapId = id;
-      state.mmSelectedNodeId = null; state.mmConnectFromId = null;
-      saveState(); renderMindmapView();
-      showToast('已新增關係圖分頁', 'success');
-    }
-
-    async function deleteMindmapPage(id) {
-      if (state.mindmaps.length <= 1) return;
-      if (!(await customConfirm('確定要刪除此關係圖分頁嗎？'))) return;
-      state.mindmaps = state.mindmaps.filter(m => m.id !== id);
-      state.activeMindmapId = state.mindmaps[0].id;
-      saveState(); renderMindmapView();
-    }
-
-    function addMindmapNode(defaultType = 'npc') {
-      const mm = getActiveMindmap();
-      const prompts = {
-        npc: ['輸入節點名稱（如 角色、地點）：', '新節點'],
-        item: ['輸入物品名稱：', '新物品'],
-        link: ['輸入雙關詞 / 線索 / 勢力名稱：', '新雙關詞']
+    // 將索引圖鑑 (Codex) 的分類對應到關係圖節點類型
+    function mapGlossaryCatToNodeType(cat) {
+      const map = {
+        '角色': 'npc',
+        'NPC': 'npc',
+        '玩家角色': 'pc',
+        '地點': 'place',
+        '物品': 'item',
+        '敵人': 'enemy',
+        '任務': 'link',
+        '謎團': 'link',
+        '法術': 'item'
       };
-      const [msg, fallback] = prompts[defaultType] || prompts.npc;
-      const label = prompt(msg, fallback);
-      if (!label || !label.trim()) return;
-      const id = 'n-' + Date.now();
-      const canvas = document.getElementById('mm-canvas');
-      const cx = canvas ? Math.min(canvas.clientWidth - 100, 180 + (mm.nodes.length % 4) * 140) : 300;
-      const cy = canvas ? Math.min(canvas.clientHeight - 80, 150 + Math.floor(mm.nodes.length / 4) * 110) : 200;
-      mm.nodes.push({ id, label: label.trim(), type: defaultType, x: cx, y: cy, note: '' });
-      state.mmSelectedNodeId = id;
-      saveState(); renderMindmapView();
-      showToast(`已新增${defaultType==='item'?'物品':(defaultType==='link'?'雙關詞':'節點')}「${label.trim()}」`, 'success');
+      return map[cat] || 'link';
     }
 
-    function saveSelectedMindmapNode() {
+    // 一鍵將「所有索引圖鑑」資料匯入目前關係圖（自動避開重複節點，並環狀排列）
+    function importAllGlossaryToMindmap() {
       const mm = getActiveMindmap();
-      const node = (mm.nodes || []).find(n => n.id === state.mmSelectedNodeId);
-      if (!node) return;
-      node.label = document.getElementById('mm-edit-label').value.trim() || node.label;
-      node.type = document.getElementById('mm-edit-type').value;
-      node.note = document.getElementById('mm-edit-note').value.trim();
-      saveState(); renderMindmapView();
-      showToast('已儲存節點', 'success');
+      if (!state.glossary || state.glossary.length === 0) {
+        return showToast('目前索引圖鑑中沒有任何資料可匯入', 'info');
+      }
+      if (!mm.nodes) mm.nodes = [];
+      if (!mm.edges) mm.edges = [];
+
+      const existingLabels = new Set(mm.nodes.map(n => n.label.trim()));
+      const toImport = state.glossary.filter(g => g.term && !existingLabels.has(g.term.trim()));
+
+      if (toImport.length === 0) {
+        return showToast('所有索引圖鑑的詞條都已經在目前關係圖中了！', 'info');
+      }
+
+      const centerX = 480;
+      const centerY = 280;
+      const radius = Math.max(180, Math.min(360, toImport.length * 32));
+
+      toImport.forEach((g, idx) => {
+        const angle = (2 * Math.PI * idx) / toImport.length;
+        mm.nodes.push({
+          id: 'n-codex-' + Date.now() + '-' + idx,
+          label: g.term.trim(),
+          type: mapGlossaryCatToNodeType(g.cat),
+          x: Math.round(centerX + radius * Math.cos(angle)),
+          y: Math.round(centerY + radius * Math.sin(angle)),
+          note: g.note || `來自索引圖鑑【${g.cat}】`
+        });
+      });
+
+      saveState();
+      renderMindmapView();
+      showToast(`✦ 成功從索引圖鑑匯入 ${toImport.length} 筆資料！`, 'success');
     }
 
-    function startMindmapConnect(nodeId) {
-      state.mmConnectFromId = (state.mmConnectFromId === nodeId) ? null : nodeId;
+    // 單筆從索引圖鑑加入關係圖
+    function addSingleGlossaryNode(term) {
+      const mm = getActiveMindmap();
+      const g = state.glossary.find(x => x.term === term);
+      if (!g) return;
+      if (!mm.nodes) mm.nodes = [];
+      if (mm.nodes.some(n => n.label === g.term)) {
+        return showToast(`「${g.term}」已經在關係圖中了`, 'info');
+      }
+      mm.nodes.push({
+        id: 'n-' + Date.now(),
+        label: g.term,
+        type: mapGlossaryCatToNodeType(g.cat),
+        x: 320 + Math.round(Math.random() * 260),
+        y: 160 + Math.round(Math.random() * 220),
+        note: g.note || ''
+      });
+      saveState();
+      renderMindmapView();
+      showToast(`已加入「${g.term}」至關係圖`, 'success');
+    }
+
+    function addManualMindmapNode() {
+      const mm = getActiveMindmap();
+      const label = prompt('請輸入新節點名稱：');
+      if (!label || !label.trim()) return;
+      if (!mm.nodes) mm.nodes = [];
+      mm.nodes.push({
+        id: 'n-' + Date.now(),
+        label: label.trim(),
+        type: 'npc',
+        x: 420 + Math.round((Math.random() - 0.5) * 160),
+        y: 260 + Math.round((Math.random() - 0.5) * 120),
+        note: ''
+      });
+      saveState();
       renderMindmapView();
     }
 
@@ -2604,162 +2381,249 @@ function writeSheet(ss, name, headers, rows) {
       mm.edges = (mm.edges || []).filter(e => e.from !== nodeId && e.to !== nodeId);
       if (state.mmSelectedNodeId === nodeId) state.mmSelectedNodeId = null;
       if (state.mmConnectFromId === nodeId) state.mmConnectFromId = null;
-      saveState(); renderMindmapView();
-      showToast('已刪除節點');
+      saveState();
+      renderMindmapView();
     }
 
-    // =========================================================================
-    // 14. Bootstrapping
-    // =========================================================================
-    document.querySelectorAll('[data-tab]').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
-    window.onload = function () { initStarfield(); loadState(); updateNavCounts(); renderSessionsView(); // 網頁開啟時自動拉取最新資料
-    if (typeof syncConfig !== 'undefined' && syncConfig && syncConfig.url) {
-        setTimeout(() => {
-            if (typeof pullFromCloud === 'function') {
-                pullFromCloud(true);
-            }
-        }, 800);
+    function createNewMindmap() {
+      const name = prompt('新關係圖名稱：', '新戰役關係圖');
+      if (!name || !name.trim()) return;
+      const newMap = { id: 'mm-' + Date.now(), name: name.trim(), nodes: [], edges: [] };
+      state.mindmaps.push(newMap);
+      state.activeMindmapId = newMap.id;
+      saveState();
+      renderMindmapView();
     }
-};
-(function () {
-  const STORAGE_KEY = 'campaign_session_timeline_v1';
-  const track = document.getElementById('timeline-track');
-  const addBtn = document.getElementById('add-session-time-btn');
 
-  // 預設資料（首次開啟時顯示）
-  let sessions = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || [
-    { id: 1, label: 'Session 1', day: 1, time: '09:00' },
-    { id: 2, label: 'Session 2', day: 3, time: '14:30' }
-  ];
+    function saveSelectedNodeEdit() {
+      const mm = getActiveMindmap();
+      const node = (mm.nodes || []).find(n => n.id === state.mmSelectedNodeId);
+      if (!node) return;
+      node.label = document.getElementById('mm-edit-label').value.trim() || node.label;
+      node.type = document.getElementById('mm-edit-type').value;
+      node.note = document.getElementById('mm-edit-note').value;
+      saveState();
+      renderMindmapView();
+      showToast('已更新節點資訊', 'success');
+    }
 
-  function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
-  }
-
-  // 將 (day, "HH:MM") 轉成總分鐘數以便相減
-  function toTotalMinutes(day, timeStr) {
-    const [h, m] = (timeStr || '00:00').split(':').map(Number);
-    return (Number(day) || 0) * 1440 + (h || 0) * 60 + (m || 0);
-  }
-
-  // 格式化時間差
-  function formatDiff(prev, curr) {
-    const diffMin = toTotalMinutes(curr.day, curr.time) - toTotalMinutes(prev.day, prev.time);
-    const isNegative = diffMin < 0;
-    const absMin = Math.abs(diffMin);
-
-    const days = Math.floor(absMin / 1440);
-    const hours = Math.floor((absMin % 1440) / 60);
-    const mins = absMin % 60;
-
-    if (absMin === 0) return { text: '同一時間', negative: false };
-
-    const parts = [];
-    if (days > 0) parts.push(`${days} 天`);
-    if (hours > 0) parts.push(`${hours} 小時`);
-    if (mins > 0) parts.push(`${mins} 分`);
-
-    return {
-      text: (isNegative ? '倒退 ' : '經過 ') + parts.join(' '),
-      negative: isNegative
-    };
-  }
-
-  function render() {
-    track.innerHTML = '';
-
-    sessions.forEach((s, index) => {
-      // 如果不是第一個節點，先畫出與上一個 Session 的間隔
-      if (index > 0) {
-        const diff = formatDiff(sessions[index - 1], s);
-        const gapEl = document.createElement('div');
-        gapEl.className = 'tl-gap';
-        gapEl.innerHTML = `
-          <div class="tl-gap-badge ${diff.negative ? 'negative' : ''}">${diff.text}</div>
-          <div class="tl-line"></div>
-        `;
-        track.appendChild(gapEl);
+    function startConnectNode(nodeId) {
+      state.mmConnectFromId = state.mmConnectFromId === nodeId ? null : nodeId;
+      renderMindmapView();
+      if (state.mmConnectFromId) {
+        showToast('請點擊另一個節點以建立連線', 'info');
       }
-
-      // 畫出 Session 節點
-      const node = document.createElement('div');
-      node.className = 'tl-node';
-      node.innerHTML = `
-        <div class="tl-node-top">
-          <input type="text" class="tl-title" value="${s.label}" placeholder="Session 名稱">
-          <button type="button" class="tl-del" title="刪除">✕</button>
-        </div>
-        <div class="tl-inputs">
-          <span>第</span>
-          <input type="number" class="tl-day" min="0" value="${s.day}">
-          <span>天</span>
-          <input type="time" class="tl-time" value="${s.time}">
-        </div>
-      `;
-
-      // 綁定輸入更新事件
-      node.querySelector('.tl-title').addEventListener('change', (e) => {
-        s.label = e.target.value;
-        save();
-      });
-
-      node.querySelector('.tl-day').addEventListener('input', (e) => {
-        s.day = Number(e.target.value) || 0;
-        save();
-        updateGapsOnly();
-      });
-
-      node.querySelector('.tl-time').addEventListener('input', (e) => {
-        s.time = e.target.value || '00:00';
-        save();
-        updateGapsOnly();
-      });
-
-      node.querySelector('.tl-del').addEventListener('click', () => {
-        sessions.splice(index, 1);
-        save();
-        render();
-      });
-
-      track.appendChild(node);
-    });
-  }
-
-  // 輸入時只更新間隔文字，避免 input 失去焦點
-  function updateGapsOnly() {
-    const badges = track.querySelectorAll('.tl-gap-badge');
-    badges.forEach((badge, i) => {
-      const diff = formatDiff(sessions[i], sessions[i + 1]);
-      badge.textContent = diff.text;
-      badge.className = 'tl-gap-badge' + (diff.negative ? ' negative' : '');
-    });
-  }
-
-  // 新增 Session 按鈕
-  addBtn.addEventListener('click', () => {
-    const last = sessions[sessions.length - 1];
-    sessions.push({
-      id: Date.now(),
-      label: `Session ${sessions.length + 1}`,
-      day: last ? last.day + 1 : 1,
-      time: last ? last.time : '09:00'
-    });
-    save();
-    render();
-    track.scrollLeft = track.scrollWidth; // 自動捲到最新
-  });
-
-  render();
-})();
-    window.addEventListener('DOMContentLoaded', () => {
-    if (typeof syncConfig !== 'undefined' && syncConfig && syncConfig.url) {
-        setTimeout(() => {
-            if (typeof pullFromCloud === 'function') {
-                pullFromCloud(true);
-            }
-        }, 800);
     }
-});
+
+    function deleteMindmapEdge(edgeId) {
+      const mm = getActiveMindmap();
+      mm.edges = (mm.edges || []).filter(e => e.id !== edgeId);
+      saveState();
+      renderMindmapView();
+    }
+
+    function renderMindmapView() {
+      const container = document.getElementById('view-mindmap');
+      const mm = getActiveMindmap();
+      const nodes = mm.nodes || [];
+      const edges = mm.edges || [];
+      const selectedNode = nodes.find(n => n.id === state.mmSelectedNodeId);
+
+      // 產生 SVG 連線
+      const edgesSVG = edges.map(e => {
+        const from = nodes.find(n => n.id === e.from);
+        const to = nodes.find(n => n.id === e.to);
+        if (!from || !to) return '';
+        const midX = (from.x + to.x) / 2;
+        const midY = (from.y + to.y) / 2;
+        return `
+          <g>
+            <line x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" stroke="rgba(224,179,76,0.55)" stroke-width="2" />
+            <text x="${midX}" y="${midY - 6}" text-anchor="middle" class="mm-edge-label">${escapeHTML(e.label || '')}</text>
+          </g>`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+          <div>
+            <p class="text-xs text-anemo tracking-widest uppercase mb-1">NPC & Faction Relationship Graph</p>
+            <h2 class="font-serif font-bold text-2xl sm:text-3xl text-gildedlight">NPC 關係圖</h2>
+            <p class="text-xs text-slate-400 mt-1">拖曳節點調整位置，點擊「連線」串起人物、地點、物品與線索。可一鍵匯入全部索引圖鑑資料。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="importAllGlossaryToMindmap()" class="genshin-btn px-3.5 py-2 rounded-xl text-xs shrink-0">✦ 匯入全部索引圖鑑 (${state.glossary.length})</button>
+            <button onclick="addManualMindmapNode()" class="genshin-btn-ghost px-3.5 py-2 rounded-xl text-xs shrink-0">＋ 新增節點</button>
+            <button onclick="createNewMindmap()" class="genshin-btn-ghost px-3.5 py-2 rounded-xl text-xs shrink-0">＋ 新頁面</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          ${state.mindmaps.map(m => `
+            <button onclick="state.activeMindmapId='${escapeHTML(m.id)}'; state.mmSelectedNodeId=null; renderMindmapView();" class="px-3 py-1.5 rounded-full text-xs border transition ${m.id === mm.id ? 'bg-gilded/25 border-gildedlight text-gildedlight font-bold' : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'}">
+              ${escapeHTML(m.name)} (${(m.nodes || []).length})
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="mm-layout">
+          <!-- 左側欄：節點編輯 + 索引圖鑑清單 -->
+          <div class="genshin-panel rounded-2xl p-4 flex flex-col gap-4 max-h-[66vh] overflow-y-auto">
+            ${selectedNode ? `
+              <div class="border-b border-gilded/20 pb-3 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-gildedlight">編輯選中節點</span>
+                  <button onclick="startConnectNode('${escapeHTML(selectedNode.id)}')" class="text-[11px] px-2 py-0.5 rounded border ${state.mmConnectFromId === selectedNode.id ? 'border-teal-300 bg-teal-500/30 text-teal-100' : 'border-gilded/40 text-gildedlight'}">
+                    ${state.mmConnectFromId === selectedNode.id ? '連線中...' : '🔗 連線'}
+                  </button>
+                </div>
+                <input id="mm-edit-label" type="text" value="${escapeHTML(selectedNode.label)}" class="w-full bg-obsidian border border-gilded/30 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                <select id="mm-edit-type" class="w-full bg-obsidian border border-gilded/30 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                  <option value="npc" ${selectedNode.type==='npc'?'selected':''}>👤 角色</option>
+                  <option value="pc" ${selectedNode.type==='pc'?'selected':''}>🛡️ 玩家角色</option>
+                  <option value="place" ${selectedNode.type==='place'?'selected':''}>🏛️ 地點</option>
+                  <option value="item" ${selectedNode.type==='item'?'selected':''}>💎 物品</option>
+                  <option value="enemy" ${selectedNode.type==='enemy'?'selected':''}>⚔️ 敵人</option>
+                  <option value="link" ${selectedNode.type==='link'?'selected':''}>✦ 線索/任務/謎團</option>
+                </select>
+                <textarea id="mm-edit-note" rows="3" class="w-full bg-obsidian border border-gilded/30 rounded-lg px-2.5 py-1.5 text-xs text-white" placeholder="備忘錄...">${escapeHTML(selectedNode.note || '')}</textarea>
+                <div class="flex gap-2">
+                  <button onclick="saveSelectedNodeEdit()" class="flex-1 genshin-btn py-1.5 rounded-lg text-xs">儲存</button>
+                  <button onclick="deleteMindmapNode('${escapeHTML(selectedNode.id)}')" class="px-2.5 py-1.5 rounded-lg text-xs border border-red-400/40 text-red-300">刪除</button>
+                </div>
+              </div>
+            ` : `<p class="text-xs text-slate-400 border-b border-gilded/20 pb-3">點擊畫布上的節點可編輯名稱、分類、備忘錄或建立連線。</p>`}
+
+            <div>
+              <h3 class="text-xs font-bold text-gildedlight mb-2">📚 索引圖鑑清單 (${state.glossary.length})</h3>
+              <div class="space-y-1.5">
+                ${state.glossary.length === 0 ? `<p class="text-[11px] text-slate-500">尚無索引圖鑑資料</p>` : state.glossary.map(g => {
+                  const exists = nodes.some(n => n.label === g.term);
+                  return `
+                    <div class="flex items-center justify-between gap-2 text-xs bg-obsidian/60 border border-white/10 rounded-lg px-2.5 py-1.5">
+                      <span class="truncate text-slate-200">${escapeHTML(g.term)} <span class="text-[10px] text-slate-400">(${escapeHTML(g.cat)})</span></span>
+                      <button onclick="addSingleGlossaryNode('${escapeHTML(g.term).replace(/'/g, "\\'")}')" ${exists ? 'disabled' : ''} class="shrink-0 text-[10px] px-2 py-0.5 rounded ${exists ? 'text-emerald-300 opacity-70' : 'bg-gilded/20 text-gildedlight hover:bg-gilded/40'}">
+                        ${exists ? '已加入' : '＋ 加入'}
+                      </button>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+
+            ${edges.length ? `
+              <div class="pt-2 border-t border-gilded/20">
+                <h3 class="text-xs font-bold text-gildedlight mb-2">🔗 關係連線 (${edges.length})</h3>
+                <div class="space-y-1.5">
+                  ${edges.map(e => {
+                    const f = nodes.find(n => n.id === e.from)?.label || '?';
+                    const t = nodes.find(n => n.id === e.to)?.label || '?';
+                    return `
+                      <div class="flex items-center justify-between gap-1 text-[11px] bg-obsidian/60 px-2 py-1 rounded border border-white/10">
+                        <span class="truncate text-slate-300">${escapeHTML(f)} → ${escapeHTML(t)}</span>
+                        <button onclick="deleteMindmapEdge('${escapeHTML(e.id)}')" class="text-red-400 hover:text-red-300 px-1">✕</button>
+                      </div>`;
+                  }).join('')}
+                </div>
+              </div>` : ''}
+          </div>
+
+          <!-- 右側畫布 -->
+          <div class="mm-canvas-wrap" id="mm-canvas">
+            <div class="mm-grid-dots"></div>
+            <div class="mm-viewport">
+              <svg class="mm-svg">${edgesSVG}</svg>
+              <div class="mm-nodes">
+                ${nodes.map(n => {
+                  const meta = getNodeTypeMeta(n.type);
+                  const isSel = n.id === state.mmSelectedNodeId;
+                  const isConn = n.id === state.mmConnectFromId;
+                  return `
+                    <div class="mm-node ${meta.cls} ${isSel ? 'selected' : ''} ${isConn ? 'connecting-src' : ''}"
+                         data-node-id="${escapeHTML(n.id)}"
+                         style="left:${n.x}px; top:${n.y}px;">
+                      <button class="mm-node-del" onclick="event.stopPropagation(); deleteMindmapNode('${escapeHTML(n.id)}')">✕</button>
+                      <div class="font-bold text-xs flex items-center gap-1"><span>${meta.icon}</span><span class="truncate">${escapeHTML(n.label)}</span></div>
+                      ${n.note ? `<div class="text-[10px] text-slate-300/80 mt-1 line-clamp-2">${escapeHTML(n.note)}</div>` : ''}
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      bindMindmapDragEvents();
+    }
+
+    function bindMindmapDragEvents() {
+      const mm = getActiveMindmap();
+      const canvas = document.getElementById('mm-canvas');
+      if (!canvas) return;
+
+      canvas.querySelectorAll('.mm-node').forEach(el => {
+        el.addEventListener('pointerdown', (e) => {
+          if (e.target.classList.contains('mm-node-del')) return;
+          e.stopPropagation();
+          const nodeId = el.dataset.nodeId;
+          const node = (mm.nodes || []).find(n => n.id === nodeId);
+          if (!node) return;
+
+          // 如果處於「連線模式」，點擊另一節點即建立連線
+          if (state.mmConnectFromId && state.mmConnectFromId !== nodeId) {
+            const label = prompt('輸入關係說明（可留空）：', '相關');
+            if (!mm.edges) mm.edges = [];
+            mm.edges.push({ id: 'e-' + Date.now(), from: state.mmConnectFromId, to: nodeId, label: label || '' });
+            state.mmConnectFromId = null;
+            state.mmSelectedNodeId = nodeId;
+            saveState();
+            renderMindmapView();
+            showToast('已建立節點連線', 'success');
+            return;
+          }
+
+          state.mmSelectedNodeId = nodeId;
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const origX = node.x;
+          const origY = node.y;
+          let moved = false;
+
+          el.setPointerCapture(e.pointerId);
+
+          const onMove = (ev) => {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            node.x = origX + dx;
+            node.y = origY + dy;
+            el.style.left = node.x + 'px';
+            el.style.top = node.y + 'px';
+          };
+
+          const onUp = () => {
+            el.removeEventListener('pointermove', onMove);
+            el.removeEventListener('pointerup', onUp);
+            if (moved) saveState();
+            renderMindmapView();
+          };
+
+          el.addEventListener('pointermove', onMove);
+          el.addEventListener('pointerup', onUp);
+        });
+      });
+    }
+
+    // =========================================================================
+    // 14. Init App & Bind Navigation
+    // =========================================================================
+    document.querySelectorAll('#desktop-nav .nav-item, .mobile-nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    window.onload = function () {
+      initStarfield();
+      loadState();
+      updateNavCounts();
+      renderSessionsView();
+    };
   </script>
 </body>
 </html>
