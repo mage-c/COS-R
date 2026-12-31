@@ -423,7 +423,7 @@
       position: fixed;
       z-index: 90;
       display: none;
-      transform: translate(-50%, -115%);
+      transform: translate(-50%, 0);
     }
 
     /* Toast */
@@ -584,9 +584,10 @@
   </aside>
 
   <!-- 反白浮動工具列 -->
-  <div id="selection-toolbar" class="genshin-panel px-2 py-1.5 flex items-center gap-1.5 shadow-2xl border theme-border">
-    <button onclick="createLinkFromSelection()" class="genshin-btn px-2.5 py-1 text-xs whitespace-nowrap">✦ 做成詞彙 </button>
-    <button onclick="searchItemSpellFromSelection()" class="genshin-btn-ghost px-2.5 py-1 text-xs whitespace-nowrap">🔍 查物品/法術</button>
+  <div id="selection-toolbar" class="genshin-panel px-2 py-1.5 flex items-center gap-1.5 shadow-2xl border theme-border" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault()">
+    <button type="button" onclick="createLinkFromSelection()" class="genshin-btn px-2.5 py-1 text-xs whitespace-nowrap">✦ 做成詞彙</button>
+    <button type="button" onclick="searchItemSpellFromSelection()" class="genshin-btn-ghost px-2.5 py-1 text-xs whitespace-nowrap">🔍 查物品/法術</button>
+    <button type="button" onclick="copySelectionFromToolbar()" class="genshin-btn-ghost px-2.5 py-1 text-xs whitespace-nowrap">📋 複製</button>
   </div>
 
   <!-- 通用彈窗容器 -->
@@ -1549,32 +1550,89 @@ function doPost(e) {
     /* ==========================================================================
        反白浮動工具列
        ========================================================================== */
-    document.addEventListener('mouseup', handleSelectionChange);
-    document.addEventListener('touchend', () => setTimeout(handleSelectionChange, 120));
+    let selectionDebounceTimer = null;
+
+    document.addEventListener('mouseup', () => scheduleSelectionCheck(30));
+    document.addEventListener('touchend', () => scheduleSelectionCheck(180));
+    document.addEventListener('selectionchange', () => scheduleSelectionCheck(120));
+
+    function scheduleSelectionCheck(delay = 100) {
+      clearTimeout(selectionDebounceTimer);
+      selectionDebounceTimer = setTimeout(handleSelectionChange, delay);
+    }
+
+    function isNodeInsideSelectable(node) {
+      if (!node) return false;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      return !!(el && el.closest('[data-selectable="true"]'));
+    }
 
     function handleSelectionChange() {
-      const sel = window.getSelection();
-      const text = (sel ? sel.toString() : '').trim();
       const tb = document.getElementById('selection-toolbar');
-      if (!text || text.length < 1 || text.length > 40 || !sel.rangeCount) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed) {
         tb.style.display = 'none';
         return;
       }
+
+      const text = sel.toString().trim();
+      if (!text || text.length < 1 || text.length > 40) {
+        tb.style.display = 'none';
+        return;
+      }
+
       const range = sel.getRangeAt(0);
+      if (!isNodeInsideSelectable(range.startContainer) || !isNodeInsideSelectable(range.endContainer)) {
+        tb.style.display = 'none';
+        return;
+      }
+
       const rect = range.getBoundingClientRect();
       if (!rect.width && !rect.height) {
         tb.style.display = 'none';
         return;
       }
-      const card = range.commonAncestorContainer?.nodeType === 1
-        ? range.commonAncestorContainer.closest('[id^="session-card-"]')
-        : range.commonAncestorContainer?.parentElement?.closest('[id^="session-card-"]');
+
+      const hostEl = range.commonAncestorContainer?.nodeType === 1
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer?.parentElement;
+      const card = hostEl ? hostEl.closest('[id^="session-card-"]') : null;
+
       lastSelectedText = text;
       lastSelectionRange = range.cloneRange();
       lastSelectionSessionId = card ? card.id.replace('session-card-', '') : null;
-      tb.style.left = Math.min(window.innerWidth - 120, Math.max(120, rect.left + rect.width / 2)) + 'px';
-      tb.style.top = Math.max(60, rect.top) + 'px';
+
+      const clampedX = Math.min(window.innerWidth - 140, Math.max(140, rect.left + rect.width / 2));
+      const belowTop = rect.bottom + 10;
+      const maxTop = window.innerHeight - 110;
+      const finalTop = Math.min(maxTop, belowTop);
+      tb.style.left = clampedX + 'px';
+      tb.style.top = finalTop + 'px';
+      tb.style.transform = 'translate(-50%, 0)';
       tb.style.display = 'flex';
+    }
+
+    async function copySelectionFromToolbar() {
+      const text = lastSelectedText || (window.getSelection()?.toString() || '').trim();
+      if (!text) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        showToast(`已複製「${text}」`, 'success');
+      } catch (e) {
+        showToast('無法自動複製，請改用系統選單', 'error');
+      }
+      document.getElementById('selection-toolbar').style.display = 'none';
     }
 
     function createLinkFromSelection() {
@@ -1600,6 +1658,7 @@ function doPost(e) {
           : `已開啟詞彙 [[${term}]]`,
         'success'
       );
+      window.getSelection()?.removeAllRanges();
       lastSelectionRange = null;
       lastSelectionSessionId = null;
     }
@@ -1713,8 +1772,8 @@ function doPost(e) {
                     const mx = (a.x + b.x) / 2;
                     const my = (a.y + b.y) / 2;
                     return `
-                      <line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(224,179,76,0.55)" stroke-width="2"/>
-                      ${e.label ? `<text x="${mx}" y="${my - 4}" text-anchor="middle" class="mm-edge-label">${esc(e.label)}</text>` : ''}
+                      <line data-edge-id="${e.id}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(224,179,76,0.55)" stroke-width="2"/>
+                      ${e.label ? `<text data-edge-label-id="${e.id}" x="${mx}" y="${my - 4}" text-anchor="middle" class="mm-edge-label">${esc(e.label)}</text>` : ''}
                     `;
                   }).join('')}
                 </svg>
@@ -1758,6 +1817,43 @@ function doPost(e) {
       renderCurrentView();
     }
 
+    function updateMindmapNodeDom(nodeId) {
+      const mm = getActiveMindmap();
+      if (!mm) return;
+      const n = mm.nodes.find(x => x.id === nodeId);
+      if (!n) return;
+
+      const stage = document.getElementById('mm-stage');
+      if (!stage) return;
+
+      const nodeEl = stage.querySelector(`.mm-node[data-node-id="${nodeId}"]`);
+      if (nodeEl) {
+        nodeEl.style.left = `${n.x}px`;
+        nodeEl.style.top = `${n.y}px`;
+      }
+
+      mm.edges.forEach(e => {
+        if (e.from !== nodeId && e.to !== nodeId) return;
+        const a = mm.nodes.find(x => x.id === e.from);
+        const b = mm.nodes.find(x => x.id === e.to);
+        if (!a || !b) return;
+
+        const line = stage.querySelector(`line[data-edge-id="${e.id}"]`);
+        if (line) {
+          line.setAttribute('x1', a.x);
+          line.setAttribute('y1', a.y);
+          line.setAttribute('x2', b.x);
+          line.setAttribute('y2', b.y);
+        }
+
+        const label = stage.querySelector(`text[data-edge-label-id="${e.id}"]`);
+        if (label) {
+          label.setAttribute('x', (a.x + b.x) / 2);
+          label.setAttribute('y', (a.y + b.y) / 2 - 4);
+        }
+      });
+    }
+
     function bindMindmapCanvasEvents() {
       const vp = document.getElementById('mm-viewport');
       if (!vp) return;
@@ -1781,6 +1877,7 @@ function doPost(e) {
           mmDraggingNodeId = nid;
           mmLastPointer = { x: e.clientX, y: e.clientY };
           vp.setPointerCapture(e.pointerId);
+          renderCurrentView();
           return;
         }
         mmIsPanning = true;
@@ -1788,16 +1885,16 @@ function doPost(e) {
       });
 
       vp.addEventListener('pointermove', e => {
-        const dx = (e.clientX - mmLastPointer.x) / mmZoom;
-        const dy = (e.clientY - mmLastPointer.y) / mmZoom;
         if (mmDraggingNodeId) {
+          const dx = (e.clientX - mmLastPointer.x) / mmZoom;
+          const dy = (e.clientY - mmLastPointer.y) / mmZoom;
           const mm = getActiveMindmap();
-          const n = mm.nodes.find(x => x.id === mmDraggingNodeId);
+          const n = mm?.nodes.find(x => x.id === mmDraggingNodeId);
           if (n) {
             n.x += dx;
             n.y += dy;
             mmLastPointer = { x: e.clientX, y: e.clientY };
-            renderCurrentView();
+            updateMindmapNodeDom(n.id);
           }
         } else if (mmIsPanning) {
           mmPanX += (e.clientX - mmLastPointer.x);
@@ -1807,8 +1904,11 @@ function doPost(e) {
         }
       });
 
-      const endDrag = () => {
+      const endDrag = e => {
         if (mmDraggingNodeId) {
+          if (e && typeof e.pointerId === 'number' && vp.hasPointerCapture(e.pointerId)) {
+            vp.releasePointerCapture(e.pointerId);
+          }
           saveState();
           mmDraggingNodeId = null;
         }
