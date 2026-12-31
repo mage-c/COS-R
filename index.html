@@ -2751,6 +2751,15 @@ function writeSheet(ss, name, headers, rows) {
 
   render();
 })();
+    window.addEventListener('DOMContentLoaded', () => {
+    if (typeof syncConfig !== 'undefined' && syncConfig && syncConfig.url) {
+        setTimeout(() => {
+            if (typeof pullFromCloud === 'function') {
+                pullFromCloud(true);
+            }
+        }, 800);
+    }
+});
   </script>
 </body>
 </html>
