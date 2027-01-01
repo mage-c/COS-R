@@ -1300,13 +1300,28 @@ function doPost(e) {
     }
 
     async function deleteCodexEntry(id) {
-      const ok = await showConfirm('刪除詞條', '確定要從索引圖鑑刪除此詞條嗎？（不會刪除團錄文字）');
+      const entry = state.codex.find(c => c.id === id);
+      if (!entry) return;
+      const ok = await showConfirm('刪除詞條', `確定要從索引圖鑑刪除「${entry.name}」嗎？（會保留團錄文字，並自動移除原文括著該詞彙的 [[ ]]）`);
       if (!ok) return;
+      const targetToken = `[[${entry.name}]]`;
+      let unwrappedCount = 0;
+      state.sessions.forEach(s => {
+        if (s.content && s.content.includes(targetToken)) {
+          s.content = s.content.split(targetToken).join(entry.name);
+          unwrappedCount++;
+        }
+      });
       state.codex = state.codex.filter(c => c.id !== id);
       saveState();
       closeCodexDrawer();
       renderCurrentView();
-      showToast('已刪除詞條', 'info');
+      showToast(
+        unwrappedCount > 0
+          ? `已刪除詞條「${entry.name}」，並移除 ${unwrappedCount} 篇團錄中的 [[ ]]`
+          : `已刪除詞條「${entry.name}」`,
+        'info'
+      );
     }
 
     function jumpToSession(sessionId) {
@@ -2131,7 +2146,7 @@ function doPost(e) {
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <input value="${esc(codexSearch)}" oninput="codexSearch=this.value;renderCurrentView()" placeholder="搜尋詞條或筆記..." class="st-input w-full sm:w-56"/>
-              <button onclick="scanAndWrapAllCodexTerms()" class="genshin-btn-ghost px-3 py-2 text-xs whitespace-nowrap">✦ 一鍵掃描自動 [[]]</button>
+              <button onclick="scanAndWrapAllCodexTerms()" class="genshin-btn-ghost px-3 py-2 text-xs whitespace-nowrap">✦ 一鍵掃描團錄自動索引詞彙</button>
               <button onclick="openCodexDrawer('新詞條')" class="genshin-btn px-3 py-2 text-sm whitespace-nowrap">+ 新增詞條</button>
             </div>
           </div>
