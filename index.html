@@ -408,7 +408,7 @@
     .wiki-spell   { background: rgba(168, 85, 247, 0.22); border: 1px solid rgba(216, 180, 254, 0.65); color: #f3e8ff; }
 
     /* ==========================================================================
-       6. NPC 關係圖畫布 (Mind Map)
+       6. 角色關係圖畫布 (Mind Map)
        ========================================================================== */
     .mm-grid-dots {
       background-color: rgba(11, 14, 23, 0.85);
@@ -557,7 +557,7 @@
 
       <nav class="flex-1 p-3 space-y-1 overflow-y-auto" id="desktop-nav">
         <button data-view="sessions" class="nav-item active w-full text-left text-sm"><span>📜</span> 團錄時間軸</button>
-        <button data-view="mindmap" class="nav-item w-full text-left text-sm"><span>🕸️</span> NPC 關係圖</button>
+        <button data-view="mindmap" class="nav-item w-full text-left text-sm"><span>🕸️</span> 角色關係圖</button>
         <button data-view="codex" class="nav-item w-full text-left text-sm"><span>📖</span> 索引圖鑑</button>
         <button data-view="items" class="nav-item w-full text-left text-sm"><span>⚔️</span> 物品資料庫</button>
         <button data-view="spells" class="nav-item w-full text-left text-sm"><span>✨</span> 法術庫</button>
@@ -710,7 +710,7 @@
     };
 
     const CODEX_CATS = {
-      npc:     { label: 'NPC', badge: 'wiki-npc', color: '#60a5fa' },
+      npc:     { label: '角色', badge: 'wiki-npc', color: '#60a5fa' },
       place:   { label: '地點', badge: 'wiki-place', color: '#5eead4' },
       enemy:   { label: '敵人', badge: 'wiki-enemy', color: '#f87171' },
       quest:   { label: '任務', badge: 'wiki-quest', color: '#fbbf24' },
@@ -728,7 +728,7 @@
     };
 
     const NODE_TYPES = {
-      npc:   { label: 'NPC', cls: 'mm-node-npc', icon: '👤' },
+      npc:   { label: '角色', cls: 'mm-node-npc', icon: '👤' },
       pc:    { label: '玩家', cls: 'mm-node-pc', icon: '🛡️' },
       item:  { label: '物品', cls: 'mm-node-item', icon: '💎' },
       link:  { label: '線索', cls: 'mm-node-link', icon: '🔮' },
@@ -1863,7 +1863,7 @@ function doPost(e) {
     }
 
     /* ==========================================================================
-       3. NPC 關係圖 (Mind Map)
+       3. 角色關係圖 (Mind Map)
        ========================================================================== */
     function getActiveMindmap() {
       let mm = state.mindmaps.find(m => m.id === state.activeMindmapId);
@@ -1883,7 +1883,7 @@ function doPost(e) {
         <div class="view-enter h-full flex flex-col gap-3 min-h-[540px]">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <h2 class="font-serif font-bold text-xl theme-text">🕸️ NPC 關係圖</h2>
+              <h2 class="font-serif font-bold text-xl theme-text">🕸️ 角色關係圖</h2>
               <select onchange="state.activeMindmapId=this.value;mmSelectedNodeId=null;saveState(true);renderCurrentView()" class="st-input text-xs py-1.5">
                 ${state.mindmaps.map(m => `<option value="${m.id}" ${m.id === mm.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
               </select>
