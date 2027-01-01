@@ -418,12 +418,21 @@
     }
     .st-input::placeholder { color: #64748b; }
 
-    /* 反白浮動工具列 */
+    /* 反白浮動工具列（支援手機點擊：移除全域 touchstart preventDefault，提高 z-index 與觸控熱區） */
     #selection-toolbar {
       position: fixed;
-      z-index: 90;
+      z-index: 95;
       display: none;
       transform: translate(-50%, 0);
+      touch-action: manipulation;
+      pointer-events: auto;
+      max-width: calc(100vw - 16px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    #selection-toolbar button {
+      touch-action: manipulation;
+      pointer-events: auto;
     }
 
     /* Toast */
@@ -583,11 +592,12 @@
     </div>
   </aside>
 
-  <!-- 反白浮動工具列 -->
-  <div id="selection-toolbar" class="genshin-panel px-2 py-1.5 flex items-center gap-1.5 shadow-2xl border theme-border" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault()">
-    <button type="button" onclick="createLinkFromSelection()" class="genshin-btn px-2.5 py-1 text-xs whitespace-nowrap">✦ 做成詞彙</button>
-    <button type="button" onclick="searchItemSpellFromSelection()" class="genshin-btn-ghost px-2.5 py-1 text-xs whitespace-nowrap">🔍 查物品/法術</button>
-    <button type="button" onclick="copySelectionFromToolbar()" class="genshin-btn-ghost px-2.5 py-1 text-xs whitespace-nowrap">📋 複製</button>
+  <!-- 反白浮動工具列：保留至使用者按一次功能、點擊外部空白處或關閉按鈕 -->
+  <div id="selection-toolbar" class="genshin-panel px-2.5 py-2 flex items-center gap-1.5 shadow-2xl border theme-border" onmousedown="event.preventDefault()">
+    <button type="button" onclick="createLinkFromSelection()" class="genshin-btn px-3 py-1.5 text-xs whitespace-nowrap">✦ 做成詞彙</button>
+    <button type="button" onclick="searchItemSpellFromSelection()" class="genshin-btn-ghost px-2.5 py-1.5 text-xs whitespace-nowrap">🔍 查物品/法術</button>
+    <button type="button" onclick="createTermFromClipboard()" class="genshin-btn-ghost px-2.5 py-1.5 text-xs whitespace-nowrap" title="讀取剪貼簿文字並做成詞彙">📋 複製做成詞彙</button>
+    <button type="button" onclick="hideSelectionToolbar()" class="w-7 h-7 rounded-md hover:bg-white/10 text-slate-400 hover:text-white text-xs flex items-center justify-center shrink-0" title="關閉工具列">✕</button>
   </div>
 
   <!-- 通用彈窗容器 -->
@@ -1563,18 +1573,32 @@ function doPost(e) {
     }
 
     /* ==========================================================================
-       反白浮動工具列
+       反白浮動工具列（修正手機版：可正常點擊按鈕、按功能後自動隱藏、點外部可收起）
        ========================================================================== */
     let selectionDebounceTimer = null;
 
-    document.addEventListener('mouseup', () => scheduleSelectionCheck(30));
-    document.addEventListener('touchend', () => scheduleSelectionCheck(180));
+    document.addEventListener('mouseup', e => {
+      if (e.target && e.target.closest && e.target.closest('#selection-toolbar')) return;
+      scheduleSelectionCheck(30);
+    });
+    document.addEventListener('touchend', e => {
+      // 點擊工具列內部時不要重新觸發選取檢查，避免干擾按鈕點擊
+      if (e.target && e.target.closest && e.target.closest('#selection-toolbar')) return;
+      scheduleSelectionCheck(220);
+    });
     document.addEventListener('selectionchange', () => scheduleSelectionCheck(120));
 
-    function scheduleSelectionCheck(delay = 100) {
-      clearTimeout(selectionDebounceTimer);
-      selectionDebounceTimer = setTimeout(handleSelectionChange, delay);
-    }
+    // 點擊工具列與可反白文字區域以外的地方時，自動隱藏工具列（避免永遠不會消失）
+    document.addEventListener('click', e => {
+      const tb = document.getElementById('selection-toolbar');
+      if (!tb || tb.style.display === 'none') return;
+      if (tb.contains(e.target)) return;
+      if (e.target.closest && e.target.closest('[data-selectable="true"]')) return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
+        hideSelectionToolbar();
+      }
+    });
 
     function isNodeInsideSelectable(node) {
       if (!node) return false;
@@ -1582,29 +1606,39 @@ function doPost(e) {
       return !!(el && el.closest('[data-selectable="true"]'));
     }
 
+    function scheduleSelectionCheck(delay = 100) {
+      clearTimeout(selectionDebounceTimer);
+      selectionDebounceTimer = setTimeout(handleSelectionChange, delay);
+    }
+
+    function hideSelectionToolbar() {
+      const tb = document.getElementById('selection-toolbar');
+      if (tb) tb.style.display = 'none';
+      lastSelectedText = '';
+      lastSelectionRange = null;
+      lastSelectionSessionId = null;
+    }
+
     function handleSelectionChange() {
       const tb = document.getElementById('selection-toolbar');
       const sel = window.getSelection();
+      // 若目前已沒有反白文字，不主動隱藏工具列，讓使用者在取消選取後仍可按一次功能
       if (!sel || !sel.rangeCount || sel.isCollapsed) {
-        tb.style.display = 'none';
         return;
       }
 
       const text = sel.toString().trim();
       if (!text || text.length < 1 || text.length > 40) {
-        tb.style.display = 'none';
         return;
       }
 
       const range = sel.getRangeAt(0);
       if (!isNodeInsideSelectable(range.startContainer) || !isNodeInsideSelectable(range.endContainer)) {
-        tb.style.display = 'none';
         return;
       }
 
       const rect = range.getBoundingClientRect();
       if (!rect.width && !rect.height) {
-        tb.style.display = 'none';
         return;
       }
 
@@ -1617,83 +1651,132 @@ function doPost(e) {
       lastSelectionRange = range.cloneRange();
       lastSelectionSessionId = card ? card.id.replace('session-card-', '') : null;
 
-      const clampedX = Math.min(window.innerWidth - 140, Math.max(140, rect.left + rect.width / 2));
-      const belowTop = rect.bottom + 10;
-      const maxTop = window.innerHeight - 110;
-      const finalTop = Math.min(maxTop, belowTop);
+      const isMobile = window.innerWidth < 640;
+      const tbWidth = Math.min(window.innerWidth - 16, 360);
+      const halfW = tbWidth / 2;
+      const clampedX = isMobile
+        ? window.innerWidth / 2
+        : Math.min(window.innerWidth - halfW - 8, Math.max(halfW + 8, rect.left + rect.width / 2));
+
+      // 優先彈出在選取文字下方（避開手機瀏覽器原生「複製/全選」彈窗），若太靠底部則放在底部導覽列上方
+      const belowTop = rect.bottom + 14;
+      const maxTop = window.innerHeight - (isMobile ? 132 : 84);
+      const finalTop = Math.min(maxTop, Math.max(12, belowTop));
+
       tb.style.left = clampedX + 'px';
       tb.style.top = finalTop + 'px';
       tb.style.transform = 'translate(-50%, 0)';
       tb.style.display = 'flex';
     }
 
-    async function copySelectionFromToolbar() {
-      const text = lastSelectedText || (window.getSelection()?.toString() || '').trim();
-      if (!text) return;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.opacity = '0';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          ta.remove();
-        }
-        showToast(`已複製「${text}」`, 'success');
-      } catch (e) {
-        showToast('無法自動複製，請改用系統選單', 'error');
+    // 共用：將指定文字做成詞彙、同步團錄 [[詞彙]] 並開啟抽屜
+    function createTermAndOpen(rawText, sourceLabel = '由團錄反白建立之詞彙') {
+      const term = String(rawText || '').replace(/^\[\[|\]\]$/g, '').trim();
+      if (!term) {
+        showToast('沒有可用的文字可做成詞彙', 'error');
+        return;
       }
-      document.getElementById('selection-toolbar').style.display = 'none';
-    }
-
-    function createLinkFromSelection() {
-      document.getElementById('selection-toolbar').style.display = 'none';
-      if (!lastSelectedText) return;
-      const term = lastSelectedText.replace(/^\[\[|\]\]$/g, '').trim();
-      if (!term) return;
+      if (term.length > 40) {
+        showToast('文字過長（請控制在 40 字內）', 'error');
+        return;
+      }
 
       let entry = state.codex.find(c => c.name === term);
       if (!entry) {
-        entry = { id: uid('c'), name: term, category: 'mystery', note: '由團錄反白建立之詞彙' };
+        entry = { id: uid('c'), name: term, category: 'mystery', note: sourceLabel };
         state.codex.push(entry);
       }
       const updatedCount = syncTermToSessions(term, lastSelectionSessionId) || syncTermToSessions(term);
       saveState();
-      if (currentView === 'sessions') {
+      if (currentView === 'sessions' || currentView === 'codex') {
         renderCurrentView();
       }
       openCodexDrawer(term);
       showToast(
         updatedCount > 0
           ? `已將「${term}」做成詞彙並自動包上 [[${term}]]`
-          : `已開啟詞彙 [[${term}]]`,
+          : `已建立／開啟詞彙 [[${term}]]`,
         'success'
       );
+    }
+
+    // 原本的「複製」按鈕改為：把剪貼簿（複製的文字）做成詞彙；若無法讀取則退回使用上次反白文字或彈窗手動貼上
+    async function createTermFromClipboard() {
+      const cachedText = lastSelectedText;
+      let clipText = '';
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        try {
+          clipText = (await navigator.clipboard.readText() || '').trim();
+        } catch (e) {
+          clipText = '';
+        }
+      }
+
+      if (clipText) {
+        const cleaned = clipText.replace(/^\[\[|\]\]$/g, '').trim();
+        hideSelectionToolbar();
+        window.getSelection()?.removeAllRanges();
+        createTermAndOpen(cleaned, '由剪貼簿文字建立之詞彙');
+        return;
+      }
+
+      if (cachedText) {
+        hideSelectionToolbar();
+        window.getSelection()?.removeAllRanges();
+        createTermAndOpen(cachedText, '由反白文字建立之詞彙');
+        return;
+      }
+
+      hideSelectionToolbar();
+      openModal(`
+        <div class="p-4 border-b border-white/10 flex items-center justify-between">
+          <h3 class="font-serif font-bold theme-text">📋 將複製的文字做成詞彙</h3>
+          <button onclick="closeModal()" class="text-slate-400 hover:text-white p-1">✕</button>
+        </div>
+        <div class="p-4 space-y-3">
+          <p class="text-xs text-slate-400">瀏覽器限制自動讀取剪貼簿，請於下方貼上您複製的文字：</p>
+          <input id="clip-term-input" class="st-input w-full" placeholder="貼上或輸入要做成詞彙的文字..." autofocus/>
+        </div>
+        <div class="p-4 border-t border-white/10 flex justify-end gap-2">
+          <button onclick="closeModal()" class="genshin-btn-ghost px-4 py-2 text-sm">取消</button>
+          <button onclick="confirmClipTermModal()" class="genshin-btn px-4 py-2 text-sm">做成詞彙</button>
+        </div>
+      `);
+    }
+
+    function confirmClipTermModal() {
+      const val = document.getElementById('clip-term-input')?.value.trim();
+      if (!val) return showToast('請輸入或貼上詞彙文字', 'error');
+      closeModal();
+      createTermAndOpen(val, '由剪貼簿文字建立之詞彙');
+    }
+
+    function createLinkFromSelection() {
+      const targetText = lastSelectedText || (window.getSelection()?.toString() || '').trim();
+      hideSelectionToolbar();
       window.getSelection()?.removeAllRanges();
-      lastSelectionRange = null;
-      lastSelectionSessionId = null;
+      if (!targetText) return showToast('沒有可建立的文字', 'error');
+      createTermAndOpen(targetText, '由團錄反白建立之詞彙');
     }
 
     function searchItemSpellFromSelection() {
-      document.getElementById('selection-toolbar').style.display = 'none';
-      if (!lastSelectedText) return;
-      const hitItem = state.items.find(i => i.name.includes(lastSelectedText));
-      const hitSpell = state.spells.find(sp => sp.name.includes(lastSelectedText));
+      const targetText = lastSelectedText || (window.getSelection()?.toString() || '').trim();
+      hideSelectionToolbar();
+      window.getSelection()?.removeAllRanges();
+      if (!targetText) return;
+      const hitItem = state.items.find(i => i.name.includes(targetText));
+      const hitSpell = state.spells.find(sp => sp.name.includes(targetText));
       if (hitItem) {
         switchView('items');
-        itemSearch = lastSelectedText;
+        itemSearch = targetText;
         renderCurrentView();
       } else if (hitSpell) {
         switchView('spells');
-        spellSearch = lastSelectedText;
+        spellSearch = targetText;
         renderCurrentView();
       } else {
         switchView('codex');
-        codexSearch = lastSelectedText;
+        codexSearch = targetText;
         renderCurrentView();
       }
     }
@@ -2495,7 +2578,7 @@ function doPost(e) {
       const mdot = document.getElementById('mobile-sync-dot');
       const lbl = document.getElementById('sync-status-text');
       if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${colors[status] || colors.idle}`;
-      if (mdot) mdot.className = `w-2 h-2 rounded-full ${colors[status] || colors.idle}`;
+      if (mdot) mdot.className = `w-2.5 h-2.5 rounded-full ${colors[status] || colors.idle}`;
       if (lbl) lbl.textContent = text;
     }
 
