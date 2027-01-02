@@ -150,13 +150,11 @@
       font-family: var(--font-heading);
     }
 
-    /* ::selection 使用主題色 42% 透明度配純白字 */
     ::selection {
       background-color: rgba(var(--theme-rgb), 0.42);
       color: #ffffff;
     }
 
-    /* 自訂 6px 捲軸（深色半透明軌道 + 主題色圓角滑塊） */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -478,7 +476,7 @@
     }
     .st-input::placeholder { color: #64748b; }
 
-    /* 反白浮動工具列（支援手機點擊：移除全域 touchstart preventDefault，提高 z-index 與觸控熱區） */
+    /* 反白浮動工具列 */
     #selection-toolbar {
       position: fixed;
       z-index: 95;
@@ -537,7 +535,7 @@
     </svg>
   </div>
 
-  <!-- 星塵容器 (JS 生成 34 顆) -->
+  <!-- 星塵容器 -->
   <div id="stardust-layer" aria-hidden="true"></div>
 
   <!-- 主應用程式框架 -->
@@ -594,7 +592,7 @@
         </div>
       </header>
 
-      <!-- 1. 冒險時間軸 (常駐置頂橫向遊戲內時間計算器) -->
+      <!-- 1. 冒險時間軸 -->
       <section class="shrink-0 border-b border-white/10 bg-[#0f1524]/85 backdrop-blur-md px-3 py-2">
         <div class="flex items-center gap-2 mb-1.5">
           <span class="text-xs font-bold theme-text flex items-center gap-1 shrink-0">⏳ 冒險時間軸</span>
@@ -604,13 +602,11 @@
           </div>
         </div>
         <div id="timeline-track" class="flex items-center gap-2 overflow-x-auto pb-1.5">
-          <!-- JS 動態渲染 -->
         </div>
       </section>
 
       <!-- 主視圖容器 -->
       <main id="main-content" class="flex-1 overflow-y-auto p-3 sm:p-5 pb-24 md:pb-6">
-        <!-- JS 動態切換各分頁 -->
       </main>
     </div>
   </div>
@@ -648,11 +644,10 @@
       <button onclick="closeCodexDrawer()" class="w-8 h-8 rounded-lg hover:bg-white/10 text-slate-300 shrink-0">✕</button>
     </div>
     <div id="codex-drawer-body" class="flex-1 overflow-y-auto p-4 space-y-4">
-      <!-- JS 動態渲染 -->
     </div>
   </aside>
 
-  <!-- 反白浮動工具列：保留至使用者按一次功能、點擊外部空白處或關閉按鈕 -->
+  <!-- 反白浮動工具列 -->
   <div id="selection-toolbar" class="genshin-panel px-2.5 py-2 flex items-center gap-1.5 shadow-2xl border theme-border" onmousedown="event.preventDefault()">
     <button type="button" onclick="createLinkFromSelection()" class="genshin-btn px-3 py-1.5 text-xs whitespace-nowrap">✦ 做成詞彙</button>
     <button type="button" onclick="searchItemSpellFromSelection()" class="genshin-btn-ghost px-2.5 py-1.5 text-xs whitespace-nowrap">🔍 查物品/法術</button>
@@ -663,11 +658,10 @@
   <!-- 通用彈窗容器 -->
   <div id="modal-overlay" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[70] hidden items-center justify-center p-3 sm:p-5 overflow-y-auto">
     <div id="modal-content" class="genshin-panel w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden view-enter">
-      <!-- JS 動態注入 -->
     </div>
   </div>
 
-  <!-- 自訂確認彈窗 (取代 alert/confirm) -->
+  <!-- 自訂確認彈窗 -->
   <div id="confirm-overlay" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
     <div class="genshin-panel max-w-sm w-full p-5 space-y-4 view-enter">
       <h4 id="confirm-title" class="font-serif font-bold text-lg theme-text">請確認</h4>
@@ -788,6 +782,10 @@ function doPost(e) {
           autoPush: false,
           autoPull: false,
           lastSyncAt: null,
+          activeProfileId: 'sp_default',
+          profiles: [
+            { id: 'sp_default', name: '預設團錄', url: '', secret: '' }
+          ],
         },
         timeline: [
           { id: 'tl1', title: '抵達星落鎮酒館', day: 1, time: '18:30' },
@@ -913,12 +911,11 @@ function doPost(e) {
     let mmLastPointer = { x: 0, y: 0 };
     let mmPinchDist = null;
 
-    // 反白工具列暫存（含來源團錄與選取範圍資訊）
+    // 反白工具列暫存
     let lastSelectedText = '';
     let lastSelectionRange = null;
     let lastSelectionSessionId = null;
 
-    // d_d_5_5e-star-handbook-v3 專屬 SVG ICON 產生器（支援主題色跟隨）
     function getHandbookV3IconSvg(sizeClass = 'w-6 h-6') {
       return `
         <svg class="${sizeClass}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="d_d_5_5e-star-handbook-v3">
@@ -963,7 +960,37 @@ function doPost(e) {
         merged.defaultPlayers = [...DEFAULT_PLAYERS];
       }
 
-      merged.sync = { ...def.sync, ...((parsed && parsed.sync) || {}) };
+      const rawSync = (parsed && parsed.sync) || {};
+      merged.sync = { ...def.sync, ...rawSync };
+
+      // 多組 Google Sheet 連結相容遷移
+      if (!Array.isArray(merged.sync.profiles) || merged.sync.profiles.length === 0) {
+        merged.sync.profiles = [
+          {
+            id: 'sp_default',
+            name: merged.handbookTitle || '預設團錄',
+            url: String(merged.sync.url || ''),
+            secret: String(merged.sync.secret || ''),
+          }
+        ];
+        merged.sync.activeProfileId = 'sp_default';
+      } else {
+        merged.sync.profiles = merged.sync.profiles.map((p, idx) => ({
+          id: p && p.id ? String(p.id) : `sp_${idx + 1}`,
+          name: p && String(p.name || '').trim() ? String(p.name).trim() : `團錄 ${idx + 1}`,
+          url: p && p.url ? String(p.url) : '',
+          secret: p && p.secret ? String(p.secret) : '',
+        }));
+      }
+
+      let activeProf = merged.sync.profiles.find(p => p.id === merged.sync.activeProfileId);
+      if (!activeProf) {
+        activeProf = merged.sync.profiles[0];
+        merged.sync.activeProfileId = activeProf.id;
+      }
+      merged.sync.url = activeProf.url;
+      merged.sync.secret = activeProf.secret;
+
       return merged;
     }
 
@@ -989,11 +1016,9 @@ function doPost(e) {
       return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
 
-    // 將團錄原文中尚未被 [[...]] 包裹的詞彙自動轉為 [[詞彙]]，避免產生 [[[[]]]]
     function wrapTermInText(text, term) {
       if (!text || !term) return text || '';
       const escaped = escapeRegExp(term);
-      // 負向先行/後行斷言確保不在 [[...]] 內部，且不重複包裹
       const regex = new RegExp(`(?<!\\[\\[)${escaped}(?!\\]\\])`, 'g');
       return text.replace(regex, (match, offset, full) => {
         const before = full.slice(Math.max(0, offset - 2), offset);
@@ -1654,7 +1679,7 @@ function doPost(e) {
     }
 
     /* ==========================================================================
-       反白浮動工具列（修正手機版：可正常點擊按鈕、按功能後自動隱藏、點外部可收起）
+       反白浮動工具列
        ========================================================================== */
     let selectionDebounceTimer = null;
 
@@ -1663,13 +1688,11 @@ function doPost(e) {
       scheduleSelectionCheck(30);
     });
     document.addEventListener('touchend', e => {
-      // 點擊工具列內部時不要重新觸發選取檢查，避免干擾按鈕點擊
       if (e.target && e.target.closest && e.target.closest('#selection-toolbar')) return;
       scheduleSelectionCheck(220);
     });
     document.addEventListener('selectionchange', () => scheduleSelectionCheck(120));
 
-    // 點擊工具列與可反白文字區域以外的地方時，自動隱藏工具列（避免永遠不會消失）
     document.addEventListener('click', e => {
       const tb = document.getElementById('selection-toolbar');
       if (!tb || tb.style.display === 'none') return;
@@ -1703,25 +1726,16 @@ function doPost(e) {
     function handleSelectionChange() {
       const tb = document.getElementById('selection-toolbar');
       const sel = window.getSelection();
-      // 若目前已沒有反白文字，不主動隱藏工具列，讓使用者在取消選取後仍可按一次功能
-      if (!sel || !sel.rangeCount || sel.isCollapsed) {
-        return;
-      }
+      if (!sel || !sel.rangeCount || sel.isCollapsed) return;
 
       const text = sel.toString().trim();
-      if (!text || text.length < 1 || text.length > 40) {
-        return;
-      }
+      if (!text || text.length < 1 || text.length > 40) return;
 
       const range = sel.getRangeAt(0);
-      if (!isNodeInsideSelectable(range.startContainer) || !isNodeInsideSelectable(range.endContainer)) {
-        return;
-      }
+      if (!isNodeInsideSelectable(range.startContainer) || !isNodeInsideSelectable(range.endContainer)) return;
 
       const rect = range.getBoundingClientRect();
-      if (!rect.width && !rect.height) {
-        return;
-      }
+      if (!rect.width && !rect.height) return;
 
       const hostEl = range.commonAncestorContainer?.nodeType === 1
         ? range.commonAncestorContainer
@@ -1739,7 +1753,6 @@ function doPost(e) {
         ? window.innerWidth / 2
         : Math.min(window.innerWidth - halfW - 8, Math.max(halfW + 8, rect.left + rect.width / 2));
 
-      // 優先彈出在選取文字下方（避開手機瀏覽器原生「複製/全選」彈窗），若太靠底部則放在底部導覽列上方
       const belowTop = rect.bottom + 14;
       const maxTop = window.innerHeight - (isMobile ? 132 : 84);
       const finalTop = Math.min(maxTop, Math.max(12, belowTop));
@@ -1750,7 +1763,6 @@ function doPost(e) {
       tb.style.display = 'flex';
     }
 
-    // 共用：將指定文字做成詞彙、同步團錄 [[詞彙]] 並開啟抽屜
     function createTermAndOpen(rawText, sourceLabel = '由團錄反白建立之詞彙') {
       const term = String(rawText || '').replace(/^\[\[|\]\]$/g, '').trim();
       if (!term) {
@@ -1781,7 +1793,6 @@ function doPost(e) {
       );
     }
 
-    // 原本的「複製」按鈕改為：把剪貼簿（複製的文字）做成詞彙；若無法讀取則退回使用上次反白文字或彈窗手動貼上
     async function createTermFromClipboard() {
       const cachedText = lastSelectedText;
       let clipText = '';
@@ -1899,7 +1910,6 @@ function doPost(e) {
           </div>
 
           <div class="flex-1 flex flex-col lg:flex-row gap-3 min-h-[460px]">
-            <!-- 左側節點控制面板 -->
             <div class="genshin-panel p-3 lg:w-64 shrink-0 space-y-3 overflow-y-auto max-h-64 lg:max-h-full">
               <div>
                 <div class="text-xs font-bold theme-text mb-1.5">新增節點</div>
@@ -1940,7 +1950,6 @@ function doPost(e) {
               </div>
             </div>
 
-            <!-- 右側互動畫布 -->
             <div class="relative flex-1 genshin-panel overflow-hidden mm-grid-dots min-h-[380px]" id="mm-viewport">
               <div id="mm-stage" class="absolute inset-0 origin-top-left" style="transform: translate(${mmPanX}px, ${mmPanY}px) scale(${mmZoom});">
                 <svg class="absolute overflow-visible pointer-events-none" width="1" height="1" style="left:0;top:0;">
@@ -1973,7 +1982,6 @@ function doPost(e) {
                 }).join('')}
               </div>
 
-              <!-- 畫布右下角縮放工具列 -->
               <div class="absolute bottom-3 right-3 flex items-center gap-1.5 bg-[#0b0e17]/85 border theme-border rounded-lg p-1 backdrop-blur">
                 <button onclick="setMindmapZoom(mmZoom - 0.15)" class="w-7 h-7 rounded hover:bg-white/10 text-sm">−</button>
                 <span class="text-xs theme-text w-11 text-center">${Math.round(mmZoom * 100)}%</span>
@@ -2096,7 +2104,6 @@ function doPost(e) {
       vp.addEventListener('pointerup', endDrag);
       vp.addEventListener('pointercancel', endDrag);
 
-      // 手機雙指捏合縮放
       vp.addEventListener('touchmove', e => {
         if (e.touches.length === 2) {
           e.preventDefault();
@@ -2651,8 +2658,93 @@ function doPost(e) {
     }
 
     /* ==========================================================================
-       8. 系統、備份、主題、字體與 Google Sheet 雲端同步
+       8. 系統、備份、主題、字體與 Google Sheet 多團雲端同步
        ========================================================================== */
+    function getActiveSyncProfile() {
+      if (!state.sync) {
+        state.sync = { url: '', secret: '', autoPush: false, autoPull: false, lastSyncAt: null, activeProfileId: 'sp_default', profiles: [] };
+      }
+      if (!Array.isArray(state.sync.profiles) || !state.sync.profiles.length) {
+        state.sync.profiles = [{
+          id: 'sp_default',
+          name: state.handbookTitle || '預設團錄',
+          url: state.sync.url || '',
+          secret: state.sync.secret || '',
+        }];
+        state.sync.activeProfileId = 'sp_default';
+      }
+      let prof = state.sync.profiles.find(p => p.id === state.sync.activeProfileId);
+      if (!prof) {
+        prof = state.sync.profiles[0];
+        state.sync.activeProfileId = prof.id;
+      }
+      return prof;
+    }
+
+    function switchSyncProfile(profileId) {
+      // 切換前先將目前輸入框的修改存回原設定檔
+      const currentProf = getActiveSyncProfile();
+      const nameEl = document.getElementById('sync-profile-name');
+      const urlEl = document.getElementById('sync-url');
+      const secretEl = document.getElementById('sync-secret');
+      if (nameEl) currentProf.name = nameEl.value.trim() || currentProf.name || '未命名團錄';
+      if (urlEl) currentProf.url = urlEl.value.trim();
+      if (secretEl) currentProf.secret = secretEl.value.trim();
+
+      const nextProf = state.sync.profiles.find(p => p.id === profileId);
+      if (!nextProf) return;
+      state.sync.activeProfileId = nextProf.id;
+      state.sync.url = nextProf.url || '';
+      state.sync.secret = nextProf.secret || '';
+      saveState(true);
+      setSyncIndicator(state.sync.url ? 'ok' : 'idle', state.sync.url ? '已設定雲端' : '本機模式');
+      openSettingsModal();
+      showToast(`已切換至「${nextProf.name}」${nextProf.url ? '，可按「立即拉取」載入該團筆記' : '（請貼上此團的 URL）'}`, 'info');
+    }
+
+    function addSyncProfile() {
+      const currentProf = getActiveSyncProfile();
+      const nameEl = document.getElementById('sync-profile-name');
+      const urlEl = document.getElementById('sync-url');
+      const secretEl = document.getElementById('sync-secret');
+      if (nameEl) currentProf.name = nameEl.value.trim() || currentProf.name || '未命名團錄';
+      if (urlEl) currentProf.url = urlEl.value.trim();
+      if (secretEl) currentProf.secret = secretEl.value.trim();
+
+      const newProf = {
+        id: uid('sp'),
+        name: `新團錄 ${state.sync.profiles.length + 1}`,
+        url: '',
+        secret: '',
+      };
+      state.sync.profiles.push(newProf);
+      state.sync.activeProfileId = newProf.id;
+      state.sync.url = '';
+      state.sync.secret = '';
+      saveState(true);
+      setSyncIndicator('idle', '本機模式');
+      openSettingsModal();
+      showToast(`已新增「${newProf.name}」，請改名並貼上 Google Sheet URL`, 'success');
+    }
+
+    async function deleteSyncProfile() {
+      if ((state.sync.profiles || []).length <= 1) {
+        return showToast('至少需保留一組同步連結設定', 'error');
+      }
+      const currentProf = getActiveSyncProfile();
+      const ok = await showConfirm('刪除同步連結', `確定要刪除「${currentProf.name}」的連結設定嗎？（不會刪除雲端試算表資料）`);
+      if (!ok) return;
+      state.sync.profiles = state.sync.profiles.filter(p => p.id !== currentProf.id);
+      const fallback = state.sync.profiles[0];
+      state.sync.activeProfileId = fallback.id;
+      state.sync.url = fallback.url || '';
+      state.sync.secret = fallback.secret || '';
+      saveState(true);
+      setSyncIndicator(state.sync.url ? 'ok' : 'idle', state.sync.url ? '已設定雲端' : '本機模式');
+      openSettingsModal();
+      showToast(`已刪除「${currentProf.name}」，目前切換為「${fallback.name}」`, 'info');
+    }
+
     function setSyncIndicator(status, text) {
       const colors = { idle: 'bg-slate-500', syncing: 'bg-amber-400 animate-pulse', ok: 'bg-emerald-400', err: 'bg-red-400' };
       const dot = document.getElementById('sync-dot');
@@ -2684,7 +2776,7 @@ function doPost(e) {
           state.sync.lastSyncAt = json.updatedAt || new Date().toISOString();
           saveState(true);
           setSyncIndicator('ok', '已同步');
-          if (!silent) showToast('已成功推送至 Google Sheet', 'success');
+          if (!silent) showToast(`已成功推送至「${getActiveSyncProfile().name}」`, 'success');
         } else {
           throw new Error(json?.error || '推送失敗');
         }
@@ -2697,13 +2789,18 @@ function doPost(e) {
     async function cloudPull(silent = false) {
       const url = (state.sync?.url || '').trim();
       if (!url) return !silent && showToast('請先設定 Web App URL', 'error');
+      const localSyncBackup = JSON.parse(JSON.stringify(state.sync));
       setSyncIndicator('syncing', '拉取中...');
       try {
         const sep = url.includes('?') ? '&' : '?';
         const res = await fetch(`${url}${sep}secret=${encodeURIComponent(state.sync.secret || '')}`);
         const json = await res.json();
         if (json && json.ok && json.data) {
-          state = normalizeStateMigration({ ...json.data, sync: { ...state.sync, lastSyncAt: json.updatedAt } });
+          // 保留本機已儲存的多團連結清單，避免拉取單一團後覆蓋掉其他團的連結
+          state = normalizeStateMigration({
+            ...json.data,
+            sync: { ...localSyncBackup, lastSyncAt: json.updatedAt }
+          });
           applyTheme(state.theme);
           applyFont(state.font);
           syncHandbookTitle();
@@ -2711,7 +2808,7 @@ function doPost(e) {
           renderTimeline();
           renderCurrentView();
           setSyncIndicator('ok', '已同步');
-          if (!silent) showToast('已從 Google Sheet 拉取最新資料', 'success');
+          if (!silent) showToast(`已從「${getActiveSyncProfile().name}」拉取最新資料`, 'success');
         } else {
           setSyncIndicator('ok', '雲端尚無資料');
           if (!silent) showToast('雲端尚無資料', 'info');
@@ -2752,6 +2849,9 @@ function doPost(e) {
 
     function openSettingsModal() {
       const playersText = (Array.isArray(state.defaultPlayers) ? state.defaultPlayers : DEFAULT_PLAYERS).join(', ');
+      const activeProf = getActiveSyncProfile();
+      const profiles = state.sync.profiles || [];
+
       openModal(`
         <div class="p-4 border-b border-white/10 flex items-center justify-between">
           <h3 class="font-serif font-bold text-lg theme-text">☁ 系統、主題與雲端同步</h3>
@@ -2815,11 +2915,36 @@ function doPost(e) {
             </div>
           </div>
 
-          <!-- Google Sheet 同步 -->
+          <!-- Google Sheet 多團雲端同步 -->
           <div class="border-t border-white/10 pt-4 space-y-2.5">
-            <div class="text-xs font-bold theme-text">☁ Google Sheet 雲端同步</div>
-            <input id="sync-url" value="${esc(state.sync?.url || '')}" placeholder="貼上 Apps Script Web App URL" class="st-input w-full text-xs"/>
-            <input id="sync-secret" value="${esc(state.sync?.secret || '')}" placeholder="選填：通關密語 (Secret)" class="st-input w-full text-xs"/>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-bold theme-text">☁ Google Sheet 雲端同步（支援多團切換）</div>
+              <span class="text-[11px] text-slate-400">已儲存 ${profiles.length} 組連結</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="sync-profile-select" onchange="switchSyncProfile(this.value)" class="st-input flex-1 text-xs min-w-[160px]">
+                ${profiles.map(p => `<option value="${esc(p.id)}" ${p.id === activeProf.id ? 'selected' : ''}>${esc(p.name)}${p.url ? '' : '（未填 URL）'}</option>`).join('')}
+              </select>
+              <button type="button" onclick="addSyncProfile()" class="genshin-btn-ghost px-2.5 py-1.5 text-xs whitespace-nowrap">+ 新增團</button>
+              <button type="button" onclick="deleteSyncProfile()" class="genshin-btn-ghost px-2.5 py-1.5 text-xs text-red-300 border-red-400/35 whitespace-nowrap">刪除</button>
+            </div>
+
+            <div class="space-y-2 p-3 rounded-xl bg-black/25 border border-white/10">
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">此團名稱</label>
+                <input id="sync-profile-name" value="${esc(activeProf.name || '')}" placeholder="例如：龍槍團 / 鴉閣短團" class="st-input w-full text-xs"/>
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">Apps Script Web App URL</label>
+                <input id="sync-url" value="${esc(activeProf.url || '')}" placeholder="貼上此團的 Apps Script Web App URL" class="st-input w-full text-xs"/>
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">選填：通關密語 (Secret)</label>
+                <input id="sync-secret" value="${esc(activeProf.secret || '')}" placeholder="選填：通關密語 (Secret)" class="st-input w-full text-xs"/>
+              </div>
+            </div>
+
             <div class="flex flex-wrap gap-4 text-xs text-slate-300">
               <label class="flex items-center gap-1.5 cursor-pointer">
                 <input id="sync-auto-push" type="checkbox" ${state.sync?.autoPush ? 'checked' : ''}/> 修改後自動推送（3秒防抖動）
@@ -2852,13 +2977,30 @@ function doPost(e) {
       if (playersEl) state.defaultPlayers = parsePlayersInput(playersEl.value);
       syncHandbookTitle();
 
-      state.sync.url = document.getElementById('sync-url').value.trim();
-      state.sync.secret = document.getElementById('sync-secret').value.trim();
+      const activeProf = getActiveSyncProfile();
+      const nameEl = document.getElementById('sync-profile-name');
+      const urlEl = document.getElementById('sync-url');
+      const secretEl = document.getElementById('sync-secret');
+
+      activeProf.name = (nameEl ? nameEl.value.trim() : activeProf.name) || '未命名團錄';
+      activeProf.url = urlEl ? urlEl.value.trim() : '';
+      activeProf.secret = secretEl ? secretEl.value.trim() : '';
+
+      state.sync.url = activeProf.url;
+      state.sync.secret = activeProf.secret;
       state.sync.autoPush = document.getElementById('sync-auto-push').checked;
       state.sync.autoPull = document.getElementById('sync-auto-pull').checked;
+
+      // 更新下拉選單顯示文字，讓改名立即反映
+      const sel = document.getElementById('sync-profile-select');
+      if (sel) {
+        const opt = sel.querySelector(`option[value="${activeProf.id}"]`);
+        if (opt) opt.textContent = `${activeProf.name}${activeProf.url ? '' : '（未填 URL）'}`;
+      }
+
       saveState(true);
       setSyncIndicator(state.sync.url ? 'ok' : 'idle', state.sync.url ? '已設定雲端' : '本機模式');
-      showToast('系統與雲端同步設定已儲存', 'success');
+      showToast(`已儲存「${activeProf.name}」的同步設定`, 'success');
     }
 
     function copyCodeGs() {
@@ -2919,12 +3061,10 @@ function doPost(e) {
       if (e.target.id === 'modal-overlay') closeModal();
     });
 
-    // 綁定桌面與手機導覽按鈕
     document.querySelectorAll('#desktop-nav .nav-item, .mobile-nav-btn').forEach(btn => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
-    // 啟動初始化
     window.addEventListener('DOMContentLoaded', () => {
       applyTheme(state.theme);
       applyFont(state.font);
